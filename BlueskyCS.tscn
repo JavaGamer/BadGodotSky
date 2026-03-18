@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://x44ars6kil6d"]
+
+[ext_resource type="Script" uid="uid://ddgoe4phxsaf1" path="res://addons/badgodotsky/BSAgent.cs" id="1_vs7yl"]
+
+[node name="BlueskyCS" type="Node" unique_id=204079393]
+script = ExtResource("1_vs7yl")
