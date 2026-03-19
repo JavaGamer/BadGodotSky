@@ -97,6 +97,11 @@ public partial class BSInterface
 		_log.Print("Agent in-memory credentials cleared.");
 	}
 
+	public string GetAuthenticatedDid()
+	{
+		return Agent.Did?.ToString();
+	}
+
 	public async Task<bool> ValidateSession(AccessCredentials credentials)
 	{
 		if (credentials == null) return false;
@@ -131,6 +136,62 @@ public partial class BSInterface
 	{
 		var result = await RetryTransientNetworkErrors(() => Agent.Login(handle, password, cancellationToken: cancellationToken), cancellationToken: cancellationToken);
 		return result.Succeeded;
+	}
+
+	/// <summary>
+	/// Creates a new text post on the authenticated user's account.
+	/// </summary>
+	public async Task<string> CreatePost(string text, CancellationToken cancellationToken = default)
+	{
+		var result = await RetryTransientNetworkErrors(() => Agent.Post(text, cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+		if (result.Succeeded && result.Result != null)
+		{
+			return result.Result.Uri?.ToString() ?? string.Empty;
+		}
+		_log.Warn($"Failed to create post: {result.StatusCode}");
+		return string.Empty;
+	}
+
+	/// <summary>
+	/// Likes a specific post.
+	/// </summary>
+	public async Task<string> LikePost(string uri, string cid, CancellationToken cancellationToken = default)
+	{
+		var result = await RetryTransientNetworkErrors(() => Agent.Like(new idunno.AtProto.AtUri(uri), new idunno.AtProto.Cid(cid), cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+		if (result.Succeeded && result.Result != null)
+		{
+			return result.Result.Uri?.ToString() ?? string.Empty;
+		}
+		_log.Warn($"Failed to like post: {result.StatusCode}");
+		return string.Empty;
+	}
+
+	/// <summary>
+	/// Reposts a specific post to the authenticated user's profile.
+	/// </summary>
+	public async Task<string> Repost(string uri, string cid, CancellationToken cancellationToken = default)
+	{
+		var result = await RetryTransientNetworkErrors(() => Agent.Repost(new idunno.AtProto.AtUri(uri), new idunno.AtProto.Cid(cid), cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+		if (result.Succeeded && result.Result != null)
+		{
+			return result.Result.Uri?.ToString() ?? string.Empty;
+		}
+		_log.Warn($"Failed to repost: {result.StatusCode}");
+		return string.Empty;
+	}
+
+	/// <summary>
+	/// Deletes a post created by the authenticated user.
+	/// </summary>
+	public async Task<bool> DeletePost(string uri, CancellationToken cancellationToken = default)
+	{
+		var result = await RetryTransientNetworkErrors(() => Agent.DeletePost(new idunno.AtProto.AtUri(uri), cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+		if (result.Succeeded)
+		{
+			return true;
+		}
+		_log.Warn($"Failed to delete post: {result.StatusCode}");
+		return false;
 	}
 
 	/// <summary>

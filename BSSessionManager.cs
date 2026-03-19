@@ -16,8 +16,13 @@ public class BSSessionManager
 
     private static string GetEncryptionKey()
     {
-        // Generates a unique key locked to this device's hardware
-        return OS.GetUniqueId() + "_bsky_scavengers_salt";
+        // Generates a unique key locked to this device's hardware and specific to this Godot project
+        string projectName = ProjectSettings.GetSetting("application/config/name").AsString();
+        if (string.IsNullOrWhiteSpace(projectName))
+        {
+            projectName = "badgodotsky";
+        }
+        return OS.GetUniqueId() + $"_bsky_{projectName}_salt";
     }
 
     public void SaveAppPasswordSession(string handle, string appPassword)

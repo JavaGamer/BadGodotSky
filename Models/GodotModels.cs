@@ -34,10 +34,12 @@ public partial class GodotBSPost : RefCounted
     public string AuthorDisplayName { get; set; }
     public string AuthorAvatarUrl { get; set; }
     public string Text { get; set; }
+    public string BbcodeText { get; set; }
     public string CreatedAt { get; set; }
     public long ReplyCount { get; set; }
     public long RepostCount { get; set; }
     public long LikeCount { get; set; }
+    public Godot.Collections.Array<GodotBSPostImage> Images { get; set; } = new();
 
     public GodotBSPost(BSPost post)
     {
@@ -48,10 +50,19 @@ public partial class GodotBSPost : RefCounted
         AuthorDisplayName = post.AuthorDisplayName;
         AuthorAvatarUrl = post.AuthorAvatarUrl;
         Text = post.Text;
+        BbcodeText = post.BbcodeText;
         CreatedAt = post.CreatedAt.ToString("o");
         ReplyCount = post.ReplyCount;
         RepostCount = post.RepostCount;
         LikeCount = post.LikeCount;
+
+        if (post.Images != null)
+        {
+            foreach (var img in post.Images)
+            {
+                Images.Add(new GodotBSPostImage(img));
+            }
+        }
     }
 }
 

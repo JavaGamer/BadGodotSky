@@ -124,6 +124,122 @@ public partial class BSClient : RefCounted
         }
     }
 
+    // --- Media Fetching Architecture ---
+    
+    private static readonly System.Net.Http.HttpClient _httpClient = new();
+
+    /// <summary>
+    /// Downloads an image from a URL and returns the raw byte array natively mapped to Godot PackedByteArray.
+    /// Emits completed(byte[] Result, string ErrorMessage)
+    /// </summary>
+    public GodotPromise DownloadImageAsync(string url)
+    {
+        var promise = new GodotPromise();
+        _DownloadImageAsyncInternal(url, promise);
+        return promise;
+    }
+
+    private async void _DownloadImageAsyncInternal(string url, GodotPromise promise)
+    {
+        if (_bsAgent == null) { promise.Reject("Agent not initialized."); return; }
+        try {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_bsAgent.GetSafeNetworkToken());
+            var bytes = await _httpClient.GetByteArrayAsync(url, linkedCts.Token);
+            promise.Resolve(bytes);
+        } catch (Exception ex) {
+            _log.Err($"Failed to download image: {ex.Message}");
+            promise.Reject(ex.Message);
+        }
+    }
+
+    // --- Async Data Mutation Methods (GodotPromise Architecture) ---
+
+    /// <summary>
+    /// Creates a post. Emits completed(string uri, error_string)
+    /// </summary>
+    public GodotPromise CreatePostAsync(string text)
+    {
+        var promise = new GodotPromise();
+        _CreatePostAsyncInternal(text, promise);
+        return promise;
+    }
+
+    private async void _CreatePostAsyncInternal(string text, GodotPromise promise)
+    {
+        if (_agent == null || _bsAgent == null) { promise.Reject("Agent not initialized."); return; }
+        try {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_bsAgent.GetSafeNetworkToken());
+            var result = await _agent.CreatePost(text, linkedCts.Token);
+            if (!string.IsNullOrEmpty(result)) promise.Resolve(result);
+            else promise.Reject("Failed to create post.");
+        } catch (Exception ex) { _log.Err(ex.Message); promise.Reject(ex.Message); }
+    }
+
+    /// <summary>
+    /// Likes a post. Emits completed(string like_uri, error_string)
+    /// </summary>
+    public GodotPromise LikePostAsync(GodotBSPost targetPost)
+    {
+        var promise = new GodotPromise();
+        if (targetPost == null) { promise.Reject("Target post is null"); return promise; }
+        _LikePostAsyncInternal(targetPost.Uri, targetPost.Cid, promise);
+        return promise;
+    }
+
+    private async void _LikePostAsyncInternal(string uri, string cid, GodotPromise promise)
+    {
+        if (_agent == null || _bsAgent == null) { promise.Reject("Agent not initialized."); return; }
+        try {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_bsAgent.GetSafeNetworkToken());
+            var result = await _agent.LikePost(uri, cid, linkedCts.Token);
+            if (!string.IsNullOrEmpty(result)) promise.Resolve(result);
+            else promise.Reject("Failed to like post.");
+        } catch (Exception ex) { _log.Err(ex.Message); promise.Reject(ex.Message); }
+    }
+
+    /// <summary>
+    /// Reposts a post. Emits completed(string repost_uri, error_string)
+    /// </summary>
+    public GodotPromise RepostAsync(GodotBSPost targetPost)
+    {
+        var promise = new GodotPromise();
+        if (targetPost == null) { promise.Reject("Target post is null"); return promise; }
+        _RepostAsyncInternal(targetPost.Uri, targetPost.Cid, promise);
+        return promise;
+    }
+
+    private async void _RepostAsyncInternal(string uri, string cid, GodotPromise promise)
+    {
+        if (_agent == null || _bsAgent == null) { promise.Reject("Agent not initialized."); return; }
+        try {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_bsAgent.GetSafeNetworkToken());
+            var result = await _agent.Repost(uri, cid, linkedCts.Token);
+            if (!string.IsNullOrEmpty(result)) promise.Resolve(result);
+            else promise.Reject("Failed to repost.");
+        } catch (Exception ex) { _log.Err(ex.Message); promise.Reject(ex.Message); }
+    }
+
+    /// <summary>
+    /// Deletes a post. Emits completed(bool success, error_string)
+    /// </summary>
+    public GodotPromise DeletePostAsync(string uri)
+    {
+        var promise = new GodotPromise();
+        _DeletePostAsyncInternal(uri, promise);
+        return promise;
+    }
+
+    private async void _DeletePostAsyncInternal(string uri, GodotPromise promise)
+    {
+        if (_agent == null || _bsAgent == null) { promise.Reject("Agent not initialized."); return; }
+        try {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_bsAgent.GetSafeNetworkToken());
+            var result = await _agent.DeletePost(uri, linkedCts.Token);
+            if (result) promise.Resolve(true);
+            else promise.Reject("Failed to delete post.");
+        } catch (Exception ex) { _log.Err(ex.Message); promise.Reject(ex.Message); }
+    }
+
     // --- Stateful Feed Management API ---
     // These methods return convenient feed objects with built-in methods for pagination.
     // Use GetNext() to fetch individual items or FetchNextPage() for batches.

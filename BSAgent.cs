@@ -24,7 +24,7 @@ public class AuthResult
 public partial class BSAgent : Node
 {
     [Signal]
-    public delegate void LoginStateChangedEventHandler(AuthState state, string stateMessage);
+    public delegate void LoginStateChangedEventHandler(int state, string stateMessage);
 
     [Signal]
     public delegate void LoginSucceededEventHandler();
@@ -75,6 +75,12 @@ public partial class BSAgent : Node
     /// True if CurrentAuthState == AuthState.Succeeded.
     /// </summary>
     public bool IsAuthenticated => _currentAuthState == AuthState.Succeeded;
+
+    /// <summary>
+    /// The DID (Decentralized Identifier) of the currently authenticated user.
+    /// Returns the raw DID string (e.g., 'did:plc:12345'). Empty if not logged in.
+    /// </summary>
+    public string AuthenticatedDid => _agent?.GetAuthenticatedDid() ?? string.Empty;
 
     /// <summary>
     /// Tracks the result of the last login attempt.
@@ -253,8 +259,8 @@ public partial class BSAgent : Node
             if (!GodotObject.IsInstanceValid(this)) return new AuthResult { Success = false, ErrorMessage = "Node disposed" };
 
             _log.Print($"Starting OAuth flow. Browser URL: {startUri}");
-            // Rely on the OS default browser to handle the external authentication UI.
-            OAuthClient.OpenBrowser(startUri);
+            // Rely on the Godot engine to handle OS-specific browser opening safely across all Godot-supported platforms
+            OS.ShellOpen(startUri.ToString());
 
             // Block until the local server receives the OAuth redirect or the cancellation token triggers.
             string callbackData = await server.WaitForCallbackAsync(token);

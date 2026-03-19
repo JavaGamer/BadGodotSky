@@ -52,6 +52,11 @@ func get_auth_state() -> int:
 	if not is_instance_valid(_internal_agent): return 0
 	return _internal_agent.CurrentAuthState
 
+## Returns the Decentralized Identifier (DID) of the currently authenticated user.
+func get_authenticated_did() -> String:
+	if not is_instance_valid(_internal_agent): return ""
+	return _internal_agent.AuthenticatedDid
+
 # --- Authentication API ---
 
 ## Starts the OAuth browser login flow. Listen for `login_succeeded` or `login_failed`.
@@ -75,6 +80,12 @@ func logout() -> void:
 		_internal_agent.Logout()
 
 # --- Async Data Fetching API ---
+
+## Fetches the currently authenticated user's profile asynchronously.
+func get_authenticated_profile_async() -> Variant:
+	var did = get_authenticated_did()
+	if did == "": return null
+	return await get_profile_async(did)
 
 ## Fetches a user profile by handle.
 func get_profile_async(handle: String) -> Variant:
@@ -114,6 +125,97 @@ func get_post_thread_async(uri: String, depth: int = 10, parent_height: int = 10
 		printerr("Bluesky Error: ", promise.ErrorMessage)
 		return null
 	return promise.Result
+
+# --- Async Data Mutation API ---
+
+## Creates a new text post. Returns the URI string on success.
+func create_post_async(text: String) -> String:
+	if not is_instance_valid(_internal_agent) or not is_instance_valid(_internal_agent.Client): return ""
+	var promise = _internal_agent.Client.CreatePostAsync(text)
+	
+	while not promise.IsCompleted:
+		await get_tree().process_frame
+		
+	if promise.ErrorMessage != "":
+		printerr("Bluesky Error: ", promise.ErrorMessage)
+		return ""
+	return promise.Result
+
+## Likes a specific GodotBSPost. Returns the like URI string on success.
+func like_post_async(post: Variant) -> String:
+	if not is_instance_valid(_internal_agent) or not is_instance_valid(_internal_agent.Client): return ""
+	var promise = _internal_agent.Client.LikePostAsync(post)
+	
+	while not promise.IsCompleted:
+		await get_tree().process_frame
+		
+	if promise.ErrorMessage != "":
+		printerr("Bluesky Error: ", promise.ErrorMessage)
+		return ""
+	return promise.Result
+
+## Reposts a specific GodotBSPost. Returns the repost URI string on success.
+func repost_async(post: Variant) -> String:
+	if not is_instance_valid(_internal_agent) or not is_instance_valid(_internal_agent.Client): return ""
+	var promise = _internal_agent.Client.RepostAsync(post)
+	
+	while not promise.IsCompleted:
+		await get_tree().process_frame
+		
+	if promise.ErrorMessage != "":
+		printerr("Bluesky Error: ", promise.ErrorMessage)
+		return ""
+	return promise.Result
+
+## Deletes a specific post by URI. Returns true on success.
+func delete_post_async(uri: String) -> bool:
+	if not is_instance_valid(_internal_agent) or not is_instance_valid(_internal_agent.Client): return false
+	var promise = _internal_agent.Client.DeletePostAsync(uri)
+	
+	while not promise.IsCompleted:
+		await get_tree().process_frame
+		
+	if promise.ErrorMessage != "":
+		printerr("Bluesky Error: ", promise.ErrorMessage)
+		return false
+	return promise.Result
+
+# --- Media Fetching API ---
+
+## Downloads an image from a URL and converts it into a ready-to-use Godot Texture2D asynchronously.
+func download_texture_async(url: String) -> Texture2D:
+	if not is_instance_valid(_internal_agent) or not is_instance_valid(_internal_agent.Client): return null
+	if url == "": return null
+	
+	var promise = _internal_agent.Client.DownloadImageAsync(url)
+	
+	while not promise.IsCompleted:
+		await get_tree().process_frame
+		
+	if promise.ErrorMessage != "":
+		printerr("Bluesky Texture Download Error: ", promise.ErrorMessage)
+		return null
+		
+	var bytes: PackedByteArray = promise.Result
+	if bytes.is_empty():
+		return null
+		
+	var image = Image.new()
+	var err = ERR_FILE_UNRECOGNIZED
+	
+	# Detect image format from magic bytes to avoid native Godot C++ console spam on failures
+	if bytes.size() > 8 and bytes[0] == 0x89 and bytes[1] == 0x50 and bytes[2] == 0x4E and bytes[3] == 0x47:
+		err = image.load_png_from_buffer(bytes)
+	elif bytes.size() > 3 and bytes[0] == 0xFF and bytes[1] == 0xD8 and bytes[2] == 0xFF:
+		err = image.load_jpg_from_buffer(bytes)
+	elif bytes.size() > 12 and bytes[0] == 0x52 and bytes[1] == 0x49 and bytes[2] == 0x46 and bytes[3] == 0x46 and bytes[8] == 0x57 and bytes[9] == 0x45 and bytes[10] == 0x42 and bytes[11] == 0x50:
+		err = image.load_webp_from_buffer(bytes)
+		
+	if err != OK:
+		printerr("Bluesky Texture Error: Failed to parse bytes into a Godot Image. Unknown or corrupted format.")
+		return null
+		
+	return ImageTexture.create_from_image(image)
 
 # --- Feeds API ---
 
